@@ -1,0 +1,101 @@
+clc
+clear
+close all
+
+%% Plastic parameters
+m_plastic = 0.02; % kg/s
+Cp_plastic = 2000; % J/kgK
+T_melt = 220; % C
+T_eject = 80; % C
+
+%% Water properties
+Cp_water = 4180; % J/kgK
+
+%% Heat load calculation
+Q = m_plastic * Cp_plastic * (T_melt - T_eject);
+
+fprintf('Heat load from mould = %.2f W\n',Q)
+
+%% Environmental conditions
+T_air = 25:5:45; % Ambient temperature range
+RH = [30 50 70 90]; % Relative humidity %
+
+Approach = 4; % cooling tower approach temperature
+
+%% Arrays
+water_flow = zeros(length(T_air),length(RH));
+
+for i = 1:length(T_air)
+    
+    for j = 1:length(RH)
+        
+        %% Estimate wet bulb temperature
+        Twb = T_air(i)*atan(0.151977*(RH(j)+8.313659)^(1/2)) ...
+            + atan(T_air(i)+RH(j)) ...
+            - atan(RH(j)-1.676331) ...
+            + 0.00391838*(RH(j))^(3/2)*atan(0.023101*RH(j)) ...
+            - 4.686035;
+        
+        %% Cooling tower outlet temperature
+        T_in = Twb + Approach;
+        
+        %% Assume water leaves mould at
+        T_out = T_in + 5;
+        
+        %% Required water flow
+        m_water = Q/(Cp_water*(T_out - T_in));
+        
+        water_flow(i,j) = m_water;
+        
+    end
+    
+end
+
+%% Plot results
+
+figure
+plot(T_air,water_flow,'LineWidth',2)
+xlabel('Ambient Temperature (C)')
+ylabel('Water Mass Flow (kg/s)')
+title('Cooling Water Flow vs Ambient Temperature')
+legend('RH 30%','RH 50%','RH 70%','RH 90%')
+grid on
+
+%% Water cooling design
+
+Cp_water = 4180; % J/kgK
+
+Tin = 32; % inlet temperature (C)
+Tout = 37; % outlet temperature (C)
+
+deltaT = Tout - Tin;
+
+m_water = Q/(Cp_water*deltaT);
+
+fprintf('Required water mass flow = %.4f kg/s\n',m_water)
+
+%% Convert to liters per minute
+flow_LPM = m_water*60;
+
+fprintf('Required flow rate = %.2f L/min\n',flow_LPM)
+
+deltaT = [3 4 5 6 7];
+
+for i = 1:length(deltaT)
+    
+    m_water(i) = Q/(Cp_water*deltaT(i));
+    
+end
+
+flow_LPM = m_water*60;
+
+disp('Temperature rise vs required flow')
+table(deltaT',flow_LPM')
+figure
+
+plot(deltaT,flow_LPM,'LineWidth',2)
+
+xlabel('Water Temperature Rise (C)')
+ylabel('Water Flow Rate (L/min)')
+title('Cooling Water Requirement')
+grid on
